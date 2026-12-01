@@ -199,7 +199,7 @@ jobs:
             docker exec erp-app php artisan optimize:clear
             docker exec erp-app php artisan config:cache
             docker exec erp-app php artisan route:cache
-            docker exec erp-app php artisan view:cache
+            # docker exec erp-app php artisan view:cache
             docker exec erp-app php artisan migrate --force
 
             # 4. Bersihkan sisa image lama agar disk VPS tetap lega
