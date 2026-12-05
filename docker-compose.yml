@@ -66,6 +66,29 @@ services:
       timeout: 5s
       retries: 10
 
+  # --- Penjadwal otomatis (cron / Laravel schedule:run) ---
+  erp-scheduler:
+    image: ghcr.io/wijaya-plywood-indonesia/erp-telur:latest
+    container_name: erp-scheduler
+    restart: unless-stopped
+    working_dir: /var/www/html
+    env_file: .env
+    environment:
+      TZ: Asia/Jakarta
+    command: >
+      sh -c "while true; do
+        php artisan schedule:run --no-interaction >> /var/www/html/storage/logs/scheduler.log 2>&1;
+        sleep 60;
+      done"
+    volumes:
+      - ./.env:/var/www/html/.env
+      - app-storage:/var/www/html/storage
+    networks:
+      - default
+    depends_on:
+      db:
+        condition: service_healthy
+
   # --- Alat bantu SSL: tidak jalan otomatis, hanya dipanggil manual ---
   certbot:
     image: certbot/dns-cloudflare
