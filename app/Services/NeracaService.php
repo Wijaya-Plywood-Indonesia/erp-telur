@@ -178,7 +178,8 @@ class NeracaService
 
         if ($akunLabaRugi->isEmpty()) return 0.0;
 
-        $mutasi = JurnalUmum::whereBetween('tgl', [$start->format('Y-m-d'), $end->format('Y-m-d')])
+        // Tidak ada tutup buku, jadi laba rugi diakumulasi dari awal s.d. akhir periode.
+        $mutasi = JurnalUmum::where('tgl', '<=', $end->format('Y-m-d'))
             ->whereIn('no_akun', $akunLabaRugi->keys()->toArray())
             ->selectRaw("
                 no_akun,
@@ -266,7 +267,7 @@ class NeracaService
                 'group'        => 'Laba Rugi Berjalan',
                 'items'        => [[
                     'kode'  => '—',
-                    'nama'  => 'Laba (Rugi) Periode Berjalan',
+                    'nama'  => 'Laba (Rugi) s.d. Periode Ini',
                     'nilai' => $labaRugiBerjalan,
                     'qty'   => null,
                 ]],
