@@ -974,7 +974,15 @@
                                         <div class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></div>
                                         <span class="text-[9px] font-black text-red-600 dark:text-red-400 uppercase tracking-[0.2em]">Unbalanced</span>
                                     </div>
-                                    <span class="text-[9px] text-amber-600 dark:text-amber-400 font-bold whitespace-nowrap">Selisih: Rp {{ $fmtTotal($selisihDB) }}</span>
+                                    <button type="button" wire:click="toggleUnbalanced" wire:loading.attr="disabled" wire:target="toggleUnbalanced"
+                                        title="{{ $hanyaUnbalanced ? 'Tampilkan semua jurnal' : 'Klik untuk menampilkan jurnal penyebab selisih' }}"
+                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] border text-[9px] font-black whitespace-nowrap cursor-pointer underline decoration-dotted underline-offset-2 transition-none
+                                            {{ $hanyaUnbalanced
+                                                ? 'bg-amber-500 border-amber-500 text-white'
+                                                : 'bg-amber-50 dark:bg-amber-900/20 border-amber-300 dark:border-amber-700 text-amber-600 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/40' }}">
+                                        Selisih: Rp {{ $fmtTotal($selisihDB) }}
+                                        <span class="no-underline">{{ $hanyaUnbalanced ? '✕ tampilkan semua' : '→ lihat ' . $unbalancedJurnals->count() . ' jurnal' }}</span>
+                                    </button>
                                 </div>
                             @endif
                         </div>
@@ -982,6 +990,31 @@
                     </div>
                 </div>
             </div>
+
+            {{-- Banner: jurnal penyebab selisih (muncul setelah tombol Selisih diklik) --}}
+            @if($hanyaUnbalanced && $unbalancedJurnals->isNotEmpty())
+            <div class="bg-amber-50 dark:bg-amber-900/20 border border-amber-300 dark:border-amber-700 rounded-[4px] px-4 py-3 flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-3">
+                    <span class="text-[11px] font-black text-amber-700 dark:text-amber-300 uppercase tracking-widest">
+                        Menampilkan {{ $unbalancedJurnals->count() }} jurnal yang debit ≠ kredit
+                    </span>
+                    <button type="button" wire:click="toggleUnbalanced"
+                        class="px-3 py-1 bg-white dark:bg-gray-800 border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 rounded-[4px] font-black text-[10px] uppercase tracking-widest transition-none">
+                        Tampilkan semua
+                    </button>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    @foreach($unbalancedJurnals as $u)
+                        <span class="px-2 py-1 bg-white dark:bg-gray-900 border border-amber-200 dark:border-amber-800 rounded-[4px] text-[10px] font-bold text-gray-600 dark:text-gray-300 tabular-nums">
+                            No. {{ $u['jurnal'] }}
+                            <span class="{{ $u['selisih'] > 0 ? 'text-emerald-600' : 'text-rose-600' }}">
+                                · {{ $u['selisih'] > 0 ? 'debit lebih' : 'kredit lebih' }} Rp {{ $fmtTotal(abs($u['selisih'])) }}
+                            </span>
+                        </span>
+                    @endforeach
+                </div>
+            </div>
+            @endif
 
             {{-- Bulk Action Bar --}}
             <div x-show="selectedIds.length > 0" x-cloak
@@ -1221,12 +1254,18 @@
                                             <div class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></div>
                                             <span class="text-[10px] font-black text-red-600 dark:text-red-400 uppercase tracking-[.2em]">Jurnal Unbalanced</span>
                                         </div>
-                                        <div class="flex items-center gap-1.5 px-4 py-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-[4px]">
-                                            <svg class="w-3 h-3 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <button type="button" wire:click="toggleUnbalanced" wire:loading.attr="disabled" wire:target="toggleUnbalanced"
+                                            title="{{ $hanyaUnbalanced ? 'Tampilkan semua jurnal' : 'Klik untuk menampilkan jurnal penyebab selisih' }}"
+                                            class="flex items-center gap-1.5 px-4 py-2 border rounded-[4px] cursor-pointer transition-none
+                                                {{ $hanyaUnbalanced
+                                                    ? 'bg-amber-500 border-amber-500 text-white'
+                                                    : 'bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/40' }}">
+                                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                             </svg>
-                                            <span class="text-[10px] text-amber-600 dark:text-amber-400 font-bold normal-case tracking-normal">Selisih: Rp {{ $fmtTotal($selisihDB) }}</span>
-                                        </div>
+                                            <span class="text-[10px] font-bold normal-case tracking-normal underline decoration-dotted underline-offset-2">Selisih: Rp {{ $fmtTotal($selisihDB) }}</span>
+                                            <span class="text-[10px] font-black normal-case tracking-normal">{{ $hanyaUnbalanced ? '✕ tampilkan semua' : '→ lihat ' . $unbalancedJurnals->count() . ' jurnal' }}</span>
+                                        </button>
                                     </div>
                                     @endif
                                 </td>
