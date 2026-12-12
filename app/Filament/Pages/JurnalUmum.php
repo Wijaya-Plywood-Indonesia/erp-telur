@@ -55,6 +55,9 @@ class JurnalUmum extends Page implements HasActions, HasForms
     public array $selectedIds = [];
     public bool $selectAll = false;
 
+    /** true = tabel riwayat hanya menampilkan jurnal yang debit ≠ kreditnya (klik tombol Selisih) */
+    public bool $hanyaUnbalanced = false;
+
     public function getMaxContentWidth(): Width|string|null
     {
         return Width::Full;
@@ -198,25 +201,13 @@ class JurnalUmum extends Page implements HasActions, HasForms
 
     protected function getViewData(): array
     {
-        $query = JurnalModel::orderBy('tgl', 'desc')
-            ->orderBy('jurnal', 'desc')
-            ->orderBy('map', 'asc')
-            ->orderBy('no_akun', 'asc');
-        if (!empty($this->filterTglDari))
-            $query->whereDate('tgl', '>=', $this->filterTglDari);
-        if (!empty($this->filterTglSampai))
-            $query->whereDate('tgl', '<=', $this->filterTglSampai);
-
-        $data               = $query->limit($this->perPage + 1)->get();
-        $this->hasMorePages = $data->count() > $this->perPage;
-        $historyJurnals     = $data->take($this->perPage);
-
+        // ── Total debit/kredit + daftar jurnal yang tidak seimbang (sesuai filter tanggal) ──
         $totalsQuery = JurnalModel::query();
         if (!empty($this->filterTglDari))
             $totalsQuery->whereDate('tgl', '>=', $this->filterTglDari);
         if (!empty($this->filterTglSampai))
             $totalsQuery->whereDate('tgl', '<=', $this->filterTglSampai);
-        $allForTotals = $totalsQuery->get(['map', 'banyak', 'harga']);
+        $allForTotals = $totalsQuery->get(['jurnal', 'map', 'banyak', 'harga']);
 
         $totalDebitDB  = $allForTotals
             ->filter(fn($j) => strtolower($j->map) === 'd')
@@ -228,6 +219,41 @@ class JurnalUmum extends Page implements HasActions, HasForms
         $isHistoryBalanced = abs($totalDebitDB - $totalKreditDB) < 0.01;
         $selisihDB         = abs($totalDebitDB - $totalKreditDB);
 
+        // Jurnal yang debit ≠ kredit (positif = debit lebih besar, negatif = kredit lebih besar)
+        $unbalancedJurnals = $allForTotals
+            ->groupBy('jurnal')
+            ->map(function ($rows, $noJurnal) {
+                $d = $rows->filter(fn($j) => strtolower($j->map) === 'd')
+                    ->sum(fn($j) => $this->hitungTotal($j->banyak, $j->harga));
+                $k = $rows->filter(fn($j) => strtolower($j->map) === 'k')
+                    ->sum(fn($j) => $this->hitungTotal($j->banyak, $j->harga));
+                return ['jurnal' => (int) $noJurnal, 'selisih' => round($d - $k, 2)];
+            })
+            ->filter(fn($x) => abs($x['selisih']) >= 0.005)
+            ->sortBy('jurnal')
+            ->values();
+
+        // Kalau semua sudah balance, otomatis kembali ke tampilan normal
+        if ($this->hanyaUnbalanced && $unbalancedJurnals->isEmpty()) {
+            $this->hanyaUnbalanced = false;
+        }
+
+        // ── Riwayat ──
+        $query = JurnalModel::orderBy('tgl', 'desc')
+            ->orderBy('jurnal', 'desc')
+            ->orderBy('map', 'asc')
+            ->orderBy('no_akun', 'asc');
+        if (!empty($this->filterTglDari))
+            $query->whereDate('tgl', '>=', $this->filterTglDari);
+        if (!empty($this->filterTglSampai))
+            $query->whereDate('tgl', '<=', $this->filterTglSampai);
+        if ($this->hanyaUnbalanced)
+            $query->whereIn('jurnal', $unbalancedJurnals->pluck('jurnal')->all());
+
+        $data               = $query->limit($this->perPage + 1)->get();
+        $this->hasMorePages = $data->count() > $this->perPage;
+        $historyJurnals     = $data->take($this->perPage);
+
         return [
             'accounts'          => SubAnakAkun::selectRaw("kode_sub_anak_akun as no, nama_sub_anak_akun as nama")->get(),
             'historyJurnals'    => $historyJurnals,
@@ -235,7 +261,18 @@ class JurnalUmum extends Page implements HasActions, HasForms
             'totalKreditDB'     => $totalKreditDB,
             'isHistoryBalanced' => $isHistoryBalanced,
             'selisihDB'         => $selisihDB,
+            'unbalancedJurnals' => $unbalancedJurnals,
         ];
+    }
+
+    /** Dipanggil dari tombol "Selisih": tampilkan hanya jurnal penyebab selisih / kembali ke semua. */
+    public function toggleUnbalanced(): void
+    {
+        $this->hanyaUnbalanced = !$this->hanyaUnbalanced;
+        $this->perPage         = 50;
+        $this->hasMorePages    = true;
+        $this->selectedIds     = [];
+        $this->selectAll       = false;
     }
 
     public function applyFilter(): void
@@ -254,6 +291,7 @@ class JurnalUmum extends Page implements HasActions, HasForms
         $this->filterTglSampaiInput = '';
         $this->filterTglDari        = '';
         $this->filterTglSampai      = '';
+        $this->hanyaUnbalanced      = false;
         $this->perPage              = 50;
         $this->hasMorePages         = true;
         $this->selectedIds          = [];
