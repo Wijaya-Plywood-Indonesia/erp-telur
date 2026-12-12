@@ -584,7 +584,6 @@ class ProduksiPakanService
         return JurnalPembantuItem::create(array_merge([
             'jurnal_pembantu_header_id' => $headerId,
             'status'                    => true,
-            'jumlah'                    => 0,
         ], $data));
     }
 }
