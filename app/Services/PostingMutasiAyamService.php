@@ -31,7 +31,7 @@ class PostingMutasiAyamService
                 ->whereIn('no_dokumen', [$notaMati, $notaAfkir])
                 ->get();
 
-            if ($jpHeaders::isEmpty()) {
+            if ($jpHeaders->isEmpty()) {
                 throw new Exception("Tidak ditemukan Jurnal Pembantu Kematian/Afkir untuk tanggal {$tanggal}.");
             }
 
@@ -41,16 +41,23 @@ class PostingMutasiAyamService
                     continue; // Skip jika sudah diposting sebelumnya
                 }
 
+                [$banyak, $harga] = JurnalUmum::hitungBanyakHarga(
+                    (float) $header->items->sum('banyak'),
+                    (float) ($header->items->sum('jumlah') ?: $header->total_nilai)
+                );
+
                 JurnalUmum::create([
-                    'tgl_transaksi' => $header->tgl_transaksi,
-                    'jenis_transaksi' => $header->jenis_transaksi ?? 'pk',
-                    'jurnal'        => $header->jurnal,
-                    'no_akun'       => $header->no_akun,
-                    'nama_akun'     => $header->nama_akun,
-                    'map'           => $header->map,
-                    'keterangan'    => $header->keterangan,
-                    'no_dokumen'    => $header->no_dokumen,
-                    'dibuat_oleh'   => $userId,
+                    'tgl'        => $header->tgl_transaksi
+                        ? $header->tgl_transaksi->format('Y-m-d')
+                        : $tanggal,
+                    'jurnal'     => $header->jurnal,
+                    'no_akun'    => $header->no_akun,
+                    'nama_akun'  => $header->nama_akun,
+                    'nama'       => $header->no_dokumen,
+                    'keterangan' => $header->keterangan,
+                    'banyak'     => $banyak,
+                    'harga'      => $harga,
+                    'map'        => strtolower($header->map),
                 ]);
 
                 // Ubah status Jurnal Pembantu Header menjadi DIPOSTING

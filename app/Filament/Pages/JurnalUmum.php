@@ -160,9 +160,9 @@ class JurnalUmum extends Page implements HasActions, HasForms
     {
         $harga = (float) $harga;
         if ($banyak === null || $banyak === '' || (float) $banyak <= 0) {
-            return $harga;
+            return round($harga, 2);
         }
-        return (float) $banyak * $harga;
+        return round((float) $banyak * $harga, 2);
     }
 
     protected function sortDraftItems(): void

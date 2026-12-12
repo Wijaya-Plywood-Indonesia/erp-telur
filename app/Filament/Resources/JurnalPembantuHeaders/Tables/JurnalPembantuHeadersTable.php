@@ -346,15 +346,11 @@ class JurnalPembantuHeadersTable
                                     $totalJumlah = (float) 
                                         $items->sum('jumlah');
 
-                                    $banyak =
-                                        $totalBanyak > 0
-                                        ? $totalBanyak
-                                        : 1;
-
-                                    $harga =
-                                        $totalBanyak > 0
-                                        ? ($totalJumlah / $totalBanyak)
-                                        : (float) $header->total_nilai;
+                                    // Simpan total ASLI (bukan rata-rata terbulat) supaya jurnal balance
+                                    [$banyak, $harga] = JurnalUmum::hitungBanyakHarga(
+                                        $totalBanyak,
+                                        $totalJumlah > 0 ? $totalJumlah : (float) $header->total_nilai
+                                    );
 
                                     // Ekstrak nama pihak dari keterangan (format: "Keterangan | No.Nota: XXX | Nama Pihak")
                                     $parts = explode('|', $header->keterangan);
@@ -379,9 +375,9 @@ class JurnalPembantuHeadersTable
 
                                         'keterangan' => $header->keterangan,
 
-                                        'banyak' => round($banyak, 2),
+                                        'banyak' => $banyak,
 
-                                        'harga' => round($harga, 2),
+                                        'harga' => $harga,
 
                                         'map' => strtolower($header->map),
 
@@ -406,6 +402,9 @@ class JurnalPembantuHeadersTable
 
                                     ]);
                                 }
+
+                                // Penjaga: batalkan posting jika debit != kredit
+                                JurnalUmum::pastikanSeimbang($nomorFinal);
                             }, 5);
 
                             Notification::make()

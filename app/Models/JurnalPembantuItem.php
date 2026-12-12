@@ -64,8 +64,11 @@ class JurnalPembantuItem extends Model
     protected static function booted(): void
     {
         // Hitung jumlah sebelum simpan
+        // Hormati 'jumlah' yang diisi eksplisit (mis. subtotal pembelian); hitung hanya jika kosong
         static::saving(function (self $item) {
-            $item->jumlah = (float) ($item->banyak ?? 0) * (float) ($item->harga ?? 0);
+            if ($item->jumlah === null || !$item->isDirty('jumlah')) {
+                $item->jumlah = round((float) ($item->banyak ?? 0) * (float) ($item->harga ?? 0), 4);
+            }
         });
 
         // Update total_nilai di header setelah item berubah

@@ -104,8 +104,10 @@ class ViewPembelians extends ViewRecord
                                 $totalBanyak = $itemsAktif->sum('banyak');
                                 $totalJumlah = $itemsAktif->sum('jumlah');
 
-                                $banyak = $totalBanyak > 0 ? $totalBanyak : 1;
-                                $hargaRata = $totalBanyak > 0 ? $totalJumlah / $totalBanyak : $header->total_nilai;
+                                [$banyak, $hargaFix] = \App\Models\JurnalUmum::hitungBanyakHarga(
+                                    (float) $totalBanyak,
+                                    (float) ($totalJumlah > 0 ? $totalJumlah : $header->total_nilai)
+                                );
 
                                 \App\Models\JurnalUmum::create([
                                     'tgl'        => now()->format('Y-m-d'),
@@ -115,7 +117,7 @@ class ViewPembelians extends ViewRecord
                                     'nama'       => $record->supplier_name ?? $header->no_dokumen,
                                     'keterangan' => $header->keterangan . ' (Otomatis Terposting karena Pembatalan)',
                                     'banyak'     => $banyak,
-                                    'harga'      => round($hargaRata, 2),
+                                    'harga'      => $hargaFix,
                                     'map'        => strtolower($header->map),
                                 ]);
                             }
