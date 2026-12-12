@@ -15,7 +15,7 @@ class JurnalPembelianService
     /** Pemetaan Kode Akun Sesuai Standar Akuntansi Perusahaan */
     const KODE_HUTANG_DAGANG     = '2100-00';
     const KODE_KAS_DEFAULT       = '1121-00';
-    const KODE_BANK_INTAN        = '1212-00';
+    const KODE_BANK_INTAN        = '1200-11';
 
     /** KUNCI PERBAIKAN: Kode akun beban penyeimbang Debit (D) */
     const KODE_BEY_ONGKIR_DEBET  = '5200-07'; // Biaya Angkut Pembelian
@@ -168,7 +168,7 @@ class JurnalPembelianService
                 $namaKas = $this->getNamaAkun($metodeUtama);
 
                 if (empty($namaKas)) {
-                    $namaKas = ($metodeUtama === self::KODE_BANK_INTAN) ? 'bank PT INTAN' : 'kas Tunai Mut';
+                    $namaKas = ($metodeUtama === self::KODE_BANK_INTAN) ? 'bank PT INTAN Telur' : 'kas Tunai Mut';
                 }
 
                 $keteranganHeaderKas = "Pembayaran via " . strtoupper($namaKas) . " | Nota: {$nota} | {$supplier}";
