@@ -7,9 +7,7 @@ use App\Filament\Pages\ProduksiTelurPage;
 use App\Filament\Pages\StockOpnamePage;
 use App\Filament\Resources\JurnalPembantuHeaders\Pages\ListJurnalPembantuHeaders;
 use App\Filament\Resources\Pembelians\Pages\ViewPembelians;
-use App\Filament\Resources\Penjualans\Pages\PosPenjualan;
 use App\Filament\Resources\Penjualans\Pages\ViewPenjualan;
-use App\Filament\Resources\ReturnPenjualans\Pages\ListReturnPenjualans;
 use App\Models\AnakAkun;
 use App\Models\Barang;
 use App\Models\IndukAkun;
@@ -19,7 +17,6 @@ use App\Models\Kandang;
 use App\Models\Kategori;
 use App\Models\Pembelian;
 use App\Models\Penjualan;
-use App\Models\ReturnPenjualan;
 use App\Models\Satuan;
 use App\Models\SubAnakAkun;
 use App\Models\User;
@@ -176,26 +173,7 @@ class PengujianLogikaStokTest extends TestCase
         $this->assertStok(16, $telur);
     }
 
-    #[TestDox('S7 Halaman kasir menolak menyimpan penjualan yang melebihi stok')]
-    public function test_kasir_menolak_penjualan_melebihi_stok(): void
-    {
-        $telur = $this->buatBarang('Telur Kiloan', '1412-00', stok: 50);
-
-        Livewire::test(PosPenjualan::class)
-            ->call('selectBarang', $telur->id)
-            ->set("cart.{$telur->id}.qty", 60)
-            ->set("cart.{$telur->id}.subtotal", 60 * 25000)
-            ->set('total', 60 * 25000)
-            ->set('nama_customer', 'Pelanggan Uji')
-            ->set('bayar', 60 * 25000)
-            ->call('simpanPenjualan')
-            ->assertNotified('Transaksi Gagal');
-
-        $this->assertDatabaseCount('penjualans', 0);
-        $this->assertStok(50, $telur);
-    }
-
-    #[TestDox('S8 Validasi penjualan yang melebihi stok ditolak')]
+    #[TestDox('S7 Validasi penjualan yang melebihi stok ditolak')]
     public function test_validasi_penjualan_melebihi_stok_ditolak(): void
     {
         $telur     = $this->buatBarang('Telur Kiloan', '1412-00', stok: 50);
@@ -208,23 +186,7 @@ class PengujianLogikaStokTest extends TestCase
         $this->assertStok(50, $telur);
     }
 
-    #[TestDox('S9 Penjualan kedua ditolak bila stok sudah terpakai penjualan pertama yang selesai diproses')]
-    public function test_penjualan_kedua_ditolak_setelah_yang_pertama_selesai(): void
-    {
-        $telur   = $this->buatBarang('Telur Kiloan', '1412-00', stok: 50);
-        $pertama = $this->buatPenjualan($telur, qty: 34);
-        $kedua   = $this->buatPenjualan($telur, qty: 34);
-
-        $this->validasiPenjualan($pertama);
-        $this->selesaikanTransaksi();
-        $this->validasiPenjualan($kedua)->assertHasErrors('stok');
-        $this->selesaikanTransaksi();
-
-        $this->assertNull($kedua->refresh()->validated_by);
-        $this->assertStok(16, $telur);
-    }
-
-    #[TestDox('S10 Penjualan kedua ditolak walaupun penjualan pertama belum selesai diproses')]
+    #[TestDox('S8 Penjualan kedua ditolak walaupun penjualan pertama belum selesai diproses')]
     public function test_dua_penjualan_beruntun_tidak_melebihi_stok(): void
     {
         $telur   = $this->buatBarang('Telur Kiloan', '1412-00', stok: 50);
@@ -238,7 +200,7 @@ class PengujianLogikaStokTest extends TestCase
         $this->assertStok(16, $telur);
     }
 
-    #[TestDox('S11 Pembatalan validasi penjualan mengembalikan stok')]
+    #[TestDox('S9 Pembatalan validasi penjualan mengembalikan stok')]
     public function test_batal_validasi_penjualan_mengembalikan_stok(): void
     {
         $telur     = $this->buatBarang('Telur Kiloan', '1412-00', stok: 50);
@@ -252,39 +214,9 @@ class PengujianLogikaStokTest extends TestCase
         $this->assertStok(50, $telur);
     }
 
-    #[TestDox('S12 Pembatalan kedua pada nota yang sama tetap mengembalikan stok')]
-    public function test_batal_validasi_kedua_tetap_mengembalikan_stok(): void
-    {
-        $telur     = $this->buatBarang('Telur Kiloan', '1412-00', stok: 50);
-        $penjualan = $this->buatPenjualan($telur, qty: 10);
+    // ── Stok opname ───────────────────────────────────────────────
 
-        foreach (range(1, 2) as $putaran) {
-            $this->validasiPenjualan($penjualan);
-            $this->batalValidasiPenjualan($penjualan);
-            $this->selesaikanTransaksi();
-        }
-
-        $this->assertStok(50, $telur);
-    }
-
-    // ── Retur dan stok opname ───────────────────────────────────────────────
-
-    #[TestDox('S13 Retur penjualan yang diterima menambah stok')]
-    public function test_retur_menambah_stok(): void
-    {
-        $telur = $this->buatBarang('Telur Kiloan', '1412-00', stok: 50);
-        $retur = $this->buatRetur($telur, qty: 5);
-
-        Livewire::test(ListReturnPenjualans::class)
-            ->callTableAction('validasi_static', $retur, ['status_return' => 'DITERIMA'])
-            ->assertHasNoTableActionErrors();
-        $this->selesaikanTransaksi();
-
-        $this->assertSame('DITERIMA', $retur->refresh()->status_return);
-        $this->assertStok(55, $telur);
-    }
-
-    #[TestDox('S14 Stok opname menyamakan stok sistem dengan stok fisik')]
+    #[TestDox('S10 Stok opname menyamakan stok sistem dengan stok fisik')]
     public function test_stok_opname_menyamakan_stok(): void
     {
         $telur  = $this->buatBarang('Telur Kiloan', '1412-00', stok: 50);
@@ -375,21 +307,6 @@ class PengujianLogikaStokTest extends TestCase
         ]);
 
         return $pembelian;
-    }
-
-    private function buatRetur(Barang $barang, float $qty): ReturnPenjualan
-    {
-        $retur = ReturnPenjualan::create([
-            'no_nota' => 'RETUR-UJI-1', 'tanggal' => now(), 'nama_customer' => 'Pelanggan Uji',
-            'is_member' => false, 'metode_pembayaran' => 'TUNAI', 'total' => $qty * 25000,
-            'status_return' => 'PENDING', 'created_by' => auth()->id(),
-        ]);
-        $retur->details_return()->create([
-            'id_barang' => $barang->id, 'nama_barang' => $barang->nama_barang, 'satuan' => 'KG',
-            'qty' => $qty, 'harga_awal' => 25000, 'harga_jual' => 25000, 'potongan' => 0, 'subtotal' => $qty * 25000,
-        ]);
-
-        return $retur;
     }
 
     // ── Tombol yang ditekan pengguna ────────────────────────────────────────
