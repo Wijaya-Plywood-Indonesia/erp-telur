@@ -41,7 +41,7 @@ use Tests\TestCase;
  * membandingkan stok sebelum dan sesudahnya. Stok dibaca dari
  * Barang::stok_buku_besar, yaitu jumlah debit dikurangi kredit di Jurnal Umum.
  * Karena stok baru berubah setelah jurnal diposting, setiap uji ikut memposting
- * jurnal pembantu lewat tombol "Posting Jurnal".
+ * jurnal pembantu lewat selesaikanTransaksi().
  *
  * Hasil yang diharapkan mengikuti aturan bisnis, bukan perilaku kode saat ini.
  * Uji yang gagal menunjukkan bagian aplikasi yang belum sesuai aturan.
@@ -95,7 +95,7 @@ class PengujianLogikaStokTest extends TestCase
         $halaman->set("mentahState.{$indeks}.l1", 40)
             ->call('save')
             ->call('validateData');
-        $this->postingSemuaJurnal();
+        $this->selesaikanTransaksi();
 
         $this->assertStok(60, $jagung);
         $this->assertStok(60, $campuran);
@@ -109,7 +109,7 @@ class PengujianLogikaStokTest extends TestCase
         $jagung = $this->buatBarang('Jagung', '1500-01', stok: 10);
 
         $this->validasiPembelian($this->buatPembelian($jagung, qty: 25), Pembelian::STATUS_LUNAS);
-        $this->postingSemuaJurnal();
+        $this->selesaikanTransaksi();
 
         $this->assertStok(35, $jagung);
     }
@@ -120,7 +120,7 @@ class PengujianLogikaStokTest extends TestCase
         $jagung = $this->buatBarang('Jagung', '1500-01', stok: 10);
 
         $this->validasiPembelian($this->buatPembelian($jagung, qty: 25, diskon: 5000), Pembelian::STATUS_LUNAS);
-        $this->postingSemuaJurnal();
+        $this->selesaikanTransaksi();
 
         $this->assertStok(35, $jagung);
     }
@@ -131,7 +131,7 @@ class PengujianLogikaStokTest extends TestCase
         $jagung = $this->buatBarang('Jagung', '1500-01', stok: 10);
 
         $this->validasiPembelian($this->buatPembelian($jagung, qty: 25), Pembelian::STATUS_BATAL);
-        $this->postingSemuaJurnal();
+        $this->selesaikanTransaksi();
 
         $this->assertStok(10, $jagung);
     }
@@ -156,7 +156,7 @@ class PengujianLogikaStokTest extends TestCase
             ->set('korektorBentes', 2)
             ->call('saveKorektorOnly')
             ->call('validateProduksi');
-        $this->postingSemuaJurnal();
+        $this->selesaikanTransaksi();
 
         $this->assertStok(5, $petian);
         $this->assertStok(35, $kiloan);
@@ -171,7 +171,7 @@ class PengujianLogikaStokTest extends TestCase
         $telur = $this->buatBarang('Telur Kiloan', '1412-00', stok: 50);
 
         $this->validasiPenjualan($this->buatPenjualan($telur, qty: 34));
-        $this->postingSemuaJurnal();
+        $this->selesaikanTransaksi();
 
         $this->assertStok(16, $telur);
     }
@@ -202,30 +202,30 @@ class PengujianLogikaStokTest extends TestCase
         $penjualan = $this->buatPenjualan($telur, qty: 60);
 
         $this->validasiPenjualan($penjualan)->assertHasErrors('stok');
-        $this->postingSemuaJurnal();
+        $this->selesaikanTransaksi();
 
         $this->assertNull($penjualan->refresh()->validated_by);
         $this->assertStok(50, $telur);
     }
 
-    #[TestDox('S9 Penjualan kedua ditolak bila stok sudah terpakai penjualan pertama yang diposting')]
-    public function test_penjualan_kedua_ditolak_setelah_yang_pertama_diposting(): void
+    #[TestDox('S9 Penjualan kedua ditolak bila stok sudah terpakai penjualan pertama yang selesai diproses')]
+    public function test_penjualan_kedua_ditolak_setelah_yang_pertama_selesai(): void
     {
         $telur   = $this->buatBarang('Telur Kiloan', '1412-00', stok: 50);
         $pertama = $this->buatPenjualan($telur, qty: 34);
         $kedua   = $this->buatPenjualan($telur, qty: 34);
 
         $this->validasiPenjualan($pertama);
-        $this->postingSemuaJurnal();
+        $this->selesaikanTransaksi();
         $this->validasiPenjualan($kedua)->assertHasErrors('stok');
-        $this->postingSemuaJurnal();
+        $this->selesaikanTransaksi();
 
         $this->assertNull($kedua->refresh()->validated_by);
         $this->assertStok(16, $telur);
     }
 
-    #[TestDox('S10 Penjualan kedua ditolak walaupun jurnal penjualan pertama belum diposting')]
-    public function test_dua_penjualan_sebelum_posting_tidak_melebihi_stok(): void
+    #[TestDox('S10 Penjualan kedua ditolak walaupun penjualan pertama belum selesai diproses')]
+    public function test_dua_penjualan_beruntun_tidak_melebihi_stok(): void
     {
         $telur   = $this->buatBarang('Telur Kiloan', '1412-00', stok: 50);
         $pertama = $this->buatPenjualan($telur, qty: 34);
@@ -233,7 +233,7 @@ class PengujianLogikaStokTest extends TestCase
 
         $this->validasiPenjualan($pertama);
         $this->validasiPenjualan($kedua);
-        $this->postingSemuaJurnal();
+        $this->selesaikanTransaksi();
 
         $this->assertStok(16, $telur);
     }
@@ -245,9 +245,9 @@ class PengujianLogikaStokTest extends TestCase
         $penjualan = $this->buatPenjualan($telur, qty: 34);
 
         $this->validasiPenjualan($penjualan);
-        $this->postingSemuaJurnal();
+        $this->selesaikanTransaksi();
         $this->batalValidasiPenjualan($penjualan);
-        $this->postingSemuaJurnal();
+        $this->selesaikanTransaksi();
 
         $this->assertStok(50, $telur);
     }
@@ -261,7 +261,7 @@ class PengujianLogikaStokTest extends TestCase
         foreach (range(1, 2) as $putaran) {
             $this->validasiPenjualan($penjualan);
             $this->batalValidasiPenjualan($penjualan);
-            $this->postingSemuaJurnal();
+            $this->selesaikanTransaksi();
         }
 
         $this->assertStok(50, $telur);
@@ -278,7 +278,7 @@ class PengujianLogikaStokTest extends TestCase
         Livewire::test(ListReturnPenjualans::class)
             ->callTableAction('validasi_static', $retur, ['status_return' => 'DITERIMA'])
             ->assertHasNoTableActionErrors();
-        $this->postingSemuaJurnal();
+        $this->selesaikanTransaksi();
 
         $this->assertSame('DITERIMA', $retur->refresh()->status_return);
         $this->assertStok(55, $telur);
@@ -296,7 +296,7 @@ class PengujianLogikaStokTest extends TestCase
         $halaman->set("details.{$indeks}.stok_aktual", '47')
             ->call('submitApproval')
             ->call('approve');
-        $this->postingSemuaJurnal();
+        $this->selesaikanTransaksi();
 
         $this->assertStok(47, $telur);
         $this->assertStok(100, $jagung);
@@ -416,8 +416,13 @@ class PengujianLogikaStokTest extends TestCase
             ->assertNotified('Batal Validasi Berhasil');
     }
 
-    /** Posting semua jurnal pembantu yang masih draft, seperti di menu Akuntansi. */
-    private function postingSemuaJurnal(): void
+    /**
+     * Selesaikan pemrosesan transaksi yang sudah divalidasi.
+     *
+     * Di aplikasi, langkah ini adalah memposting jurnal pembantu yang masih
+     * draft di menu Akuntansi. Tanpa langkah ini stok tidak berubah.
+     */
+    private function selesaikanTransaksi(): void
     {
         $idPertama = JurnalPembantuHeader::draft()->selectRaw('MIN(id) as id')->groupBy('jurnal')->pluck('id');
 
