@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\DetailSuratJalans\Tables;
 
+use App\Models\RiwayatBukaData;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
@@ -11,6 +12,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\DB;
 
 class DetailSuratJalansTable
 {
@@ -98,10 +100,14 @@ class DetailSuratJalansTable
 
                         $nota = $livewire->ownerRecord;
 
-                        $nota->update([
-                            'validated_by' => null,
-                            'status' => 'draft',
-                        ]);
+                        DB::transaction(function () use ($nota) {
+                            RiwayatBukaData::catat($nota, RiwayatBukaData::AKSI_BATAL_VALIDASI);
+
+                            $nota->update([
+                                'validated_by' => null,
+                                'status' => 'draft',
+                            ]);
+                        });
 
                         Notification::make()
                             ->title('Validasi berhasil dibatalkan')

@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Pembelians\Pages;
 
 use App\Filament\Resources\Pembelians\PembeliansResource;
 use App\Models\Pembelian;
+use App\Models\RiwayatBukaData;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
@@ -132,6 +133,8 @@ class ViewPembelians extends ViewRecord
                             ->buatJurnalBalikDariNota($record->nomor_nota, $userId);
 
                         $pesanNotif .= 'Jurnal Balik Baru berhasil diterbitkan di Jurnal Pembantu.';
+
+                        RiwayatBukaData::catat($record, RiwayatBukaData::AKSI_BATAL_VALIDASI);
 
                         $record->update([
                             'validated_by' => null,
