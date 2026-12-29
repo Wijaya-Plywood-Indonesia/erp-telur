@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ReturnPenjualans\Tables;
 
+use App\Models\RiwayatBukaData;
 use App\Services\StokPenyesuaianService;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
@@ -12,6 +13,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\DB;
 
 class ReturnPenjualansTable
 {
@@ -166,17 +168,21 @@ class ReturnPenjualansTable
                     )
 
                     ->action(function ($record) {
-                        // ! CALL SERVICE
-                        $status = $record->status_return;
-                        if (in_array($status, ['DITERIMA', 'SELESAI'])) {
-                            app(StokPenyesuaianService::class)
-                                ->validasi_batal_dari_selesai($record->id);
-                        }
+                        DB::transaction(function () use ($record) {
+                            RiwayatBukaData::catat($record, RiwayatBukaData::AKSI_BATAL_VALIDASI);
 
-                        $record->update([
-                            'validate_by' => null,
-                            'status_return' => 'DITOLAK',
-                        ]);
+                            // ! CALL SERVICE
+                            $status = $record->status_return;
+                            if (in_array($status, ['DITERIMA', 'SELESAI'])) {
+                                app(StokPenyesuaianService::class)
+                                    ->validasi_batal_dari_selesai($record->id);
+                            }
+
+                            $record->update([
+                                'validate_by' => null,
+                                'status_return' => 'DITOLAK',
+                            ]);
+                        });
 
                         Notification::make()
                             ->title('Validasi return berhasil dibatalkan')

@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Penjualans\Pages;
 
 use App\Filament\Resources\Penjualans\PenjualanResource;
 use App\Models\Penjualan;
+use App\Models\RiwayatBukaData;
 use App\Services\Penjualans\SyncPenjualanService;
 use App\Services\JurnalBalikService;
 use App\Services\JurnalPenjualanTelurService;
@@ -215,6 +216,8 @@ class ViewPenjualan extends ViewRecord
                             
                             $pesanNotif .= 'Jurnal Balik Baru berhasil diterbitkan di Jurnal Pembantu.';
                         }
+
+                        RiwayatBukaData::catat($record, RiwayatBukaData::AKSI_BATAL_VALIDASI);
 
                         // 4. Update status record penjualan
                         $record->update([

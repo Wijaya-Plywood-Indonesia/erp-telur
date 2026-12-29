@@ -8,6 +8,7 @@ use App\Models\Kandang;
 use App\Models\ProduksiPakanCampuran;
 use App\Models\ProduksiTelur;
 use App\Models\ProduksiTelurKorektor;
+use App\Models\RiwayatBukaData;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Radio;
@@ -872,6 +873,8 @@ class ProduksiTelurPage extends Page
                 // dan hapus jurnal draft kalau ada.
                 app(\App\Services\ProduksiTelurService::class)->bersihkanJurnalSebelumnya($produksi);
 
+                $this->catatBukaKunci($produksi, $scope);
+
                 $produksi->is_validated = false;
                 $produksi->validated_by = null;
                 $produksi->validated_at = null;
@@ -914,6 +917,28 @@ class ProduksiTelurPage extends Page
         }
     }
 
+    /** Catat bagian yang benar-benar dibuka. Data yang memang tidak terkunci tidak dicatat. */
+    private function catatBukaKunci(ProduksiTelur $produksi, string $scope): void
+    {
+        $bagian = [];
+
+        if (in_array($scope, ['produksi', 'semua'], true) && $produksi->is_locked) {
+            $bagian[] = 'Produksi Telur';
+        }
+
+        $korektorTerkunci = ProduksiTelurKorektor::where('id_produksi_telur', $produksi->id)
+            ->where('is_locked', true)
+            ->exists();
+
+        if (in_array($scope, ['korektor', 'semua'], true) && $korektorTerkunci) {
+            $bagian[] = 'Analisa Korektor';
+        }
+
+        if ($bagian || $produksi->is_validated) {
+            RiwayatBukaData::catat($produksi, RiwayatBukaData::AKSI_BUKA, implode(' & ', $bagian) ?: null);
+        }
+    }
+
     /**
      * ✅ BARU — Membatalkan status validasi SAJA (tanpa membuka kunci edit produksi/korektor),
      * supaya data bisa divalidasi ulang (misalnya untuk regenerasi jurnal pembantu
@@ -949,6 +974,8 @@ class ProduksiTelurPage extends Page
         try {
             DB::transaction(function () use ($produksi) {
                 app(\App\Services\ProduksiTelurService::class)->bersihkanJurnalSebelumnya($produksi);
+
+                RiwayatBukaData::catat($produksi, RiwayatBukaData::AKSI_BATAL_VALIDASI);
 
                 $produksi->is_validated = false;
                 $produksi->validated_by = null;

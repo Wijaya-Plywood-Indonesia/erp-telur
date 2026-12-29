@@ -8,6 +8,7 @@ use App\Models\JurnalPembantuHeader;
 use App\Models\ProduksiPakan;
 use App\Models\ProduksiPakanMentah;
 use App\Models\ProduksiPakanCampuran;
+use App\Models\RiwayatBukaData;
 use Filament\Pages\Page;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
@@ -836,6 +837,11 @@ class ProduksiPakanLaporan extends Page
         }
 
         DB::transaction(function () use ($record) {
+            // Data yang memang tidak terkunci tidak dicatat.
+            if ($record->validated_by || $record->is_locked) {
+                RiwayatBukaData::catat($record, RiwayatBukaData::AKSI_BUKA);
+            }
+
             $record->update([
                 'validated_by' => null,
                 'validated_at' => null,
@@ -879,6 +885,8 @@ class ProduksiPakanLaporan extends Page
         }
 
         DB::transaction(function () use ($record) {
+            RiwayatBukaData::catat($record, RiwayatBukaData::AKSI_BATAL_VALIDASI);
+
             // Hanya reset status validasi — is_locked SENGAJA tidak diubah,
             // agar data tetap terkunci dari pengeditan biasa.
             $record->update([
